@@ -13,7 +13,8 @@
     "test": "vitest run tests/unit",
     "test:db": "vitest run tests/db",
     "test:e2e": "node tests/e2e/run.mjs",
-    "bootstrap": "node scripts/bootstrap.mjs"
+    "bootstrap": "node scripts/bootstrap.mjs",
+    "setup": "node scripts/setup.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",

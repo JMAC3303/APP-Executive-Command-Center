@@ -75,6 +75,8 @@ Keep the private plan file outside git, in `private/plan.json`. The secret key s
 SUPABASE_URL=https://YOUR_REF.supabase.co SUPABASE_SECRET_KEY=... npm run bootstrap -- --data private/plan.json --app https://YOUR_APP --exec "NAME:EMAIL" --exec "NAME:EMAIL"
 ```
 
+Or use the guided version, which asks for each item and keeps the key hidden: `npm run setup -- https://YOUR_REF.supabase.co https://YOUR_APP`
+
 It prints the workspace ID and a one-time link for each person. Each link lets its holder set the password, so send it privately. Running it again with the same name changes nothing.
 
 ## 6. Scheduled sync
