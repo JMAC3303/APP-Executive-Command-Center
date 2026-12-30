@@ -54,7 +54,7 @@ supabase functions deploy ecc-sync ecc-assistant ecc-invite --no-verify-jwt
 
 ## 4. The app
 
-Any static host works. Build with these two values, then publish `dist`. Neither is secret.
+On Vercel, import the repository, keep the settings it reads from `vercel.json`, and add these two values under Environment Variables before the first deploy. Neither is secret. They are built into the app, so redeploy after changing one. Any other static host works too: build, then publish `dist`.
 
 | Name | Value |
 |---|---|
