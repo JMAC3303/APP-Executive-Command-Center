@@ -33,5 +33,6 @@ npm run dev
 
 `npm test` covers the financial model, the layout rules and the CSV import. The other two need the local stack and `ECC_TEST_URL`, `ECC_TEST_PUBLISHABLE_KEY` and `ECC_TEST_SECRET_KEY`. They refuse to run against anything but this computer.
 
+- `docs/LEADERSHIP.md` is the guide for the people who use it.
 - `npm run test:db`: permissions, workspace separation, sync, assistant and invitations. The sync and assistant tests need the values in `tests/functions.env.example`.
 - `npm run test:e2e`: two people in two browsers, plus tablet and phone sizes. Needs Playwright.

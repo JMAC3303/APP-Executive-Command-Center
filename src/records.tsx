@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { db, day, Dialog, go, money, show, todayISO, typeName, useApp, when, type Row, type Target } from './core.tsx'
-import { ENTITIES, toneOf, type Field, type Tone } from './entities.ts'
+import { ENTITIES, SERVICES, toneOf, type Field, type Tone } from './entities.ts'
 import { addDays } from './engine/model.ts'
 
 export const Tag = ({ tone, children }: { tone: Tone; children: ReactNode }) => <span className={'tag ' + tone}>{children}</span>
@@ -37,7 +37,7 @@ export function useFieldSave() {
     const f = ENTITIES[table].fields.find(x => x.k === k)
     if (table === 'decisions' && k === 'status' && ['approved', 'rejected', 'implemented'].includes(String(v))) { app.open({ table, id: row.id }); app.toast('Use the approval buttons to decide'); return }
     let reason: string | undefined
-    if (f?.reason && (table !== 'targets' || row.status === 'approved' || v === 'approved')) {
+    if (f?.reason && (!['targets', 'direction'].includes(table) || row.status === 'approved' || v === 'approved')) {
       const a = await app.ask({ title: `Change ${f.label.toLowerCase()}`, text: `${show(app, table, k, row[k])} becomes ${show(app, table, k, v)}.`, fields: [{ k: 'reason', label: 'Reason for the change', long: true, required: true }] })
       if (!a) { app.refresh(table); return }
       reason = a.reason
@@ -118,8 +118,8 @@ export function Calendar({ table, rows }: { table: string; rows: Row[] }) {
 
 // The side panel: details, discussion and history for whatever is selected -------------------------------
 export function SidePanel() {
-  const app = useApp(), t = app.target!, row = app.data[t.table]?.find(r => r.id === t.id), e = ENTITIES[t.table], [tab, setTab] = useState(t.field || !e ? 'talk' : 'details')
-  useEffect(() => setTab(t.field || !ENTITIES[t.table] ? 'talk' : 'details'), [t.table, t.id, t.field])
+  const app = useApp(), t = app.target!, row = app.data[t.table]?.find(r => r.id === t.id), e = ENTITIES[t.table], [tab, setTab] = useState(t.tab ?? (t.field || !e ? 'talk' : 'details'))
+  useEffect(() => setTab(t.tab ?? (t.field || !ENTITIES[t.table] ? 'talk' : 'details')), [t.table, t.id, t.field, t.tab])
   const count = app.data.comments.filter(c => match(c, t) && !c.resolved_at && !c.parent_id).length
   return <aside className="side" aria-label="Selected record">
     <header><div><small>{typeName(t.table)}</small><h2>{t.label ?? (row ? app.nameOf(t.table, t.id) : 'Not available')}</h2></div><button className="icon" aria-label="Close panel" onClick={() => app.open(null)}>✕</button></header>
@@ -149,11 +149,16 @@ function DecisionSteps({ d }: { d: Row }) {
   return <div className="steps"><Tag tone={toneOf(d.status)}>{label('decisions', 'status', d.status)}</Tag>
     {app.canEdit && ['proposed', 'under_discussion', 'changes_requested'].includes(d.status) && <button className="btn main" onClick={() => act('submit')}>Send for approval</button>}
     {app.exec && d.status === 'awaiting_approval' && <><button className="btn main" onClick={() => act('approve', { title: 'Approve decision', k: 'p_final', label: 'Final decision, as it should read', value: d.recommendation ?? '' })}>Approve</button><button className="btn" onClick={() => act('request_changes', { title: 'Ask for changes', k: 'p_note', label: 'What needs to change' })}>Ask for changes</button><button className="btn" onClick={() => act('reject', { title: 'Reject decision', k: 'p_note', label: 'Reason' })}>Reject</button></>}
-    {app.exec && d.status === 'approved' && <button className="btn" onClick={() => act('implement')}>Mark as carried out</button>}
+    {app.canEdit && ['approved', 'implemented'].includes(d.status) && <button className="btn main" onClick={() => decisionTask(app, d)}>Make a task</button>}{app.exec && d.status === 'approved' && <button className="btn" onClick={() => act('implement')}>Mark as carried out</button>}
     {app.exec && ['approved', 'rejected', 'implemented'].includes(d.status) && <button className="btn" onClick={() => act('reopen', { title: 'Reopen decision', k: 'p_note', label: 'Reason' })}>Reopen</button>}
     <Approvals log={log} /></div>
 }
-const VERBS: Record<string, string> = { submit: 'sent it for approval', approve: 'approved', reject: 'rejected', request_changes: 'asked for changes', implement: 'marked it carried out', reopen: 'reopened', propose: 'proposed', acceptance_approve: 'accepted the work', acceptance_reject: 'rejected the work', payment_approve: 'approved the payment', payment_reject: 'rejected the payment', payment_paid: 'marked it paid', payment_reopen: 'reopened the payment' }
+/** Approved work becomes a task that points back to the decision. */
+export async function decisionTask(app: ReturnType<typeof useApp>, d: Row) {
+  const t = await app.add('tasks', { title: String(d.title).slice(0, 200), details: d.final_decision, decision_id: d.id, product_id: d.product_id, owner_id: d.owner_id, source: 'decision' })
+  if (t) { app.toast('Task created'); app.open({ table: 'tasks', id: t.id }) }
+}
+export const VERBS: Record<string, string> = { submit: 'sent it for approval', approve: 'approved', reject: 'rejected', request_changes: 'asked for changes', implement: 'marked it carried out', reopen: 'reopened', propose: 'proposed', acceptance_approve: 'accepted the work', acceptance_reject: 'rejected the work', payment_approve: 'approved the payment', payment_reject: 'rejected the payment', payment_paid: 'marked it paid', payment_reopen: 'reopened the payment' }
 export const Approvals = ({ log }: { log: Row[] }) => { const { person } = useApp(); return log.length ? <ol className="log">{log.map(a => <li key={a.id}><b>{person(a.actor)}</b> {VERBS[a.action] ?? a.action}{a.note ? `: ${a.note}` : ''} <small>{when(a.at)}</small></li>)}</ol> : null }
 function MilestoneSteps({ m }: { m: Row }) {
   const app = useApp(), log = app.data.approvals.filter(a => a.entity_id === m.id).sort((a, b) => a.at.localeCompare(b.at))
@@ -215,16 +220,31 @@ function Thread({ root, replies, t }: { root: Row; replies: Row[]; t: Target }) 
 
 export function useAudit(t?: Target, limit = 100) {
   const app = useApp(), [rows, set] = useState<Row[] | null>(null), rec = t && app.data[t.table]?.find(r => r.id === t.id)
-  useEffect(() => { let on = true; let q = db.from('ecc_audit').select('*').eq('workspace_id', app.ws.id).order('at', { ascending: false }).order('id', { ascending: false }).limit(limit); if (t) q = q.eq('entity_type', t.table).eq('entity_id', t.id); if (t?.field) q = q.eq('field', t.field); q.then(({ data, error }) => { if (!on) return; if (error) app.toast(error.message, true); set((data as Row[]) ?? []) }); return () => { on = false } }, [t?.table, t?.id, t?.field, rec?.version, app.ws.id, limit, t ? 0 : app.data.tasks, t ? 0 : app.data.scenarios, t ? 0 : app.data.decisions]) // eslint-disable-line
+  useEffect(() => { let on = true; let q = db.from('ecc_audit').select('*').eq('workspace_id', app.ws.id).order('at', { ascending: false }).order('id', { ascending: false }).limit(limit); if (t) q = q.eq('entity_type', t.table).eq('entity_id', t.id); if (t?.field) q = q.eq('field', t.field); q.then(({ data, error }) => { if (!on) return; if (error) app.toast(error.message, true); set((data as Row[]) ?? []) }); return () => { on = false } }, [t?.table, t?.id, t?.field, rec?.version, app.ws.id, limit, t ? 0 : app.data.tasks, t ? 0 : app.data.scenarios, t ? 0 : app.data.decisions, t ? 0 : app.data.ideas, t ? 0 : app.data.direction, t ? 0 : app.data.connections, t ? 0 : app.data.documents]) // eslint-disable-line
   return rows
 }
 export function History({ t }: { t: Target }) { const rows = useAudit(t); return rows == null ? <p>Loading…</p> : !rows.length ? <Empty>No changes yet.</Empty> : <ChangeList rows={rows} /> }
+const NAMES: Record<string, string> = { config: 'setting', enabled: 'switch', approved_by: 'Approved by', comment: 'a comment', discussion: 'the discussion' }
 export function ChangeList({ rows, names }: { rows: Row[]; names?: boolean }) {
   const app = useApp()
-  return <ol className="log">{rows.map(a => { const f = ENTITIES[a.entity_type]?.fields.find(x => x.k === a.field)?.label ?? a.field
-    return <li key={a.id}><b>{app.person(a.actor)}</b> {a.action === 'updated' ? <>changed {f} from <q>{show(app, a.entity_type, a.field, a.old_value)}</q> to <q>{show(app, a.entity_type, a.field, a.new_value)}</q></> : a.action === 'created' ? 'added it' : 'deleted it'}
-      {names && <> in {ENTITIES[a.entity_type] && app.data[a.entity_type]?.some(r => r.id === a.entity_id) ? <button className="link" onClick={() => app.open({ table: a.entity_type, id: a.entity_id })}>{app.nameOf(a.entity_type, a.entity_id)}</button> : typeName(a.entity_type).toLowerCase()}</>}
-      {a.reason && <p className="reason">Reason: {a.reason}</p>} <small>{when(a.at)}</small></li> })}</ol>
+  return <ol className="log">{rows.map(a => { if (a.action === 'imported') return <Imported key={a.id} a={a} />; const f = ENTITIES[a.entity_type]?.fields.find(x => x.k === a.field)?.label ?? NAMES[a.field] ?? String(a.field ?? '').replaceAll('_', ' '), plain = a.old_value?.title ?? a.new_value?.title, about = names && a.entity_type === 'connections' ? SERVICES[a.reason] ?? 'Connections' : null
+    return <li key={a.id}><b>{app.person(a.actor)}</b> {a.action === 'updated' ? <>changed {f} from <q>{show(app, a.entity_type, a.field, a.old_value)}</q> to <q>{show(app, a.entity_type, a.field, a.new_value)}</q></> : `${a.action === 'created' ? 'added' : 'deleted'}${names ? '' : ' it'}`}
+      {names && <> {a.action === 'updated' && 'in '}{about ?? (ENTITIES[a.entity_type] && app.data[a.entity_type]?.some(r => r.id === a.entity_id) ? <button className="link" onClick={() => app.open({ table: a.entity_type, id: a.entity_id })}>{app.nameOf(a.entity_type, a.entity_id)}</button> : `${typeName(a.entity_type).toLowerCase()}${plain ? ` “${plain}”` : ''}`)}</>}
+      {a.reason && a.entity_type !== 'connections' && <p className="reason">Reason: {a.reason}</p>} <small>{when(a.at)}</small></li> })}</ol>
+}
+/** Changes, comments and approvals in one list. Comments and approvals keep their own tables. */
+export function ActivityLog({ audit, more, who }: { audit: Row[]; more: boolean; who: string }) {
+  const app = useApp(), from = more ? audit.at(-1)!.at : '', name = (t: string, id: string) => (app.data[t]?.some(r => r.id === id) ? app.nameOf(t, id) : '') || typeName(t).toLowerCase()
+  const open = (t: string, id: string) => t === 'plan_versions' ? go('plan') : app.open({ table: t, id, label: app.data[t] ? undefined : typeName(t) })
+  const all = [...audit.map(a => ({ key: 'a' + a.id, at: a.at as string, actor: a.actor as string | null, imported: a.action === 'imported' || ['csv'].includes(a.new_value?.source), el: <ChangeList rows={[a]} names /> })),
+    ...app.data.comments.map(c => ({ key: c.id, at: c.created_at as string, actor: c.author_id as string, imported: false, el: <ol className="log"><li><b>{app.person(c.author_id)}</b> {c.parent_id ? 'replied' : 'commented'} on <button className="link" onClick={() => open(c.entity_type, c.entity_id)}>{name(c.entity_type, c.entity_id)}</button><p>{c.body}</p><small>{when(c.created_at)}</small></li></ol> })),
+    ...app.data.approvals.map(p => ({ key: p.id, at: p.at as string, actor: p.actor as string, imported: false, el: <ol className="log"><li><b>{app.person(p.actor)}</b> {VERBS[p.action] ?? p.action} <button className="link" onClick={() => open(p.entity_type, p.entity_id)}>{name(p.entity_type, p.entity_id)}</button>{p.note && <p>{p.note}</p>}<small>{when(p.at)}</small></li></ol> }))]
+    .filter(x => x.at >= from && (!who || (who === 'imports' ? x.imported : x.actor === who))).sort((a, b) => b.at.localeCompare(a.at))
+  return all.length ? <div className="activity">{all.map(x => <div key={x.key}>{x.el}</div>)}</div> : <Empty>Nothing here yet.</Empty>
+}
+function Imported({ a }: { a: Row }) {
+  const app = useApp(), v = a.new_value, n = [v.new && `${v.new} new`, v.changed && `${v.changed} changed`].filter(Boolean).join(', ')
+  return <li><b>{a.actor ? app.person(a.actor) : 'Automatic sync'}</b> brought in from {SERVICES[v.provider] ?? v.provider}: {n}<p className="reason">{v.titles.join(', ')}{v.new + v.changed > v.titles.length ? ', and more' : ''}</p><small>{when(a.at)}</small></li>
 }
 export const openRow = (app: ReturnType<typeof useApp>, table: string, id?: string) => {
   const page: Record<string, string> = { cash_balances: 'finance', scenarios: 'finance', capacity: 'capacity', targets: 'sales', connections: 'connections', plan_versions: 'plan' }

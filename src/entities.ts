@@ -7,6 +7,8 @@ const o = (s: string) => Object.fromEntries(s.split(',').map(x => { const [k, l]
 const f = (k: string, label: string, type: FieldType = 'text', x: Partial<Field> = {}): Field => ({ k, label, type, ...x })
 const ref = (k: string, label: string, r: string) => f(k, label, 'ref', { ref: r })
 const sel = (k: string, label: string, opts: string, x: Partial<Field> = {}) => f(k, label, 'select', { options: o(opts), ...x })
+export const IDEA_KINDS = 'idea,strategy:Proposed strategy,question,meeting:Meeting notes,voice:Voice transcript,conflict:Conflicting assumption'
+export const SERVICES: Record<string, string> = { slack: 'Slack', clickup: 'ClickUp', google_drive: 'Google Drive', github: 'GitHub', gohighlevel: 'GoHighLevel' }
 const PRI = 'low,normal,high,critical'
 const agreement = f('agreement_status', 'Agreement', 'select', { options: { unknown: 'Not confirmed', draft: 'Draft, not signed', signed: 'Signed', expired: 'Expired' } })
 
@@ -49,6 +51,10 @@ export const ENTITIES: Record<string, Entity> = {
     fields: [f('title', 'Expense', 'text', { required: true }), sel('category', 'Type', 'payroll,software,development:Outsourced development,commission,delivery,owner:Founder pay,other', { required: true }), f('amount', 'Amount', 'money', { required: true }), f('expense_on', 'Date', 'date', { required: true }), sel('status', 'Status', 'planned,paid,cancelled'), ref('contractor_id', 'Contractor', 'contractors'), ref('product_id', 'Product', 'products'), f('source', 'Came from', 'text', { readOnly: true })], defaults: { category: 'other' } },
   cash_balances: { one: 'Cash balance', many: 'Cash balances', title: 'source', date: 'as_of', finance: true, execWrite: true, list: ['as_of', 'balance', 'source', 'note'],
     fields: [f('as_of', 'Date', 'date', { required: true }), f('balance', 'Cash in the bank', 'money', { required: true }), f('source', 'Source', 'text', { required: true, help: 'For example, the bank statement' }), f('note', 'Note')] },
+  ideas: { one: 'Idea', many: 'Ideas', title: 'title', list: ['title', 'kind', 'status'], filters: ['kind', 'status'], execWrite: true,
+    fields: [f('title', 'Title', 'text', { required: true }), sel('kind', 'Type', IDEA_KINDS), sel('status', 'Status', 'new,clarify:Needs clarification,reviewed,set_aside'), f('body', 'Notes', 'long'), f('source_url', 'Source link', 'url'), f('decision_id', 'Proposal', 'ref', { ref: 'decisions', readOnly: true })] },
+  direction: { one: 'Company direction', many: 'Company direction', title: 'title', list: ['title', 'area', 'status'], execWrite: true,
+    fields: [f('title', 'Section', 'text', { required: true, reason: true }), sel('area', 'Area', 'vision:Company vision,model:Business model', { readOnly: true }), sel('status', 'Status', 'draft,approved', { reason: true }), f('body', 'Text', 'long', { reason: true }), f('approved_at', 'Approved on', 'date', { readOnly: true })] },
   people: { one: 'Person', many: 'People', title: 'name', list: ['name', 'title', 'kind', 'active'],
     fields: [f('name', 'Name', 'text', { required: true }), f('title', 'Role'), sel('kind', 'Type', 'executive,team,external'), f('active', 'Active', 'bool')] },
   reviews: { one: 'Review', many: 'Reviews', title: 'cadence', date: 'held_on', finance: true, execWrite: true, list: ['cadence', 'held_on', 'notes', 'outcomes'],

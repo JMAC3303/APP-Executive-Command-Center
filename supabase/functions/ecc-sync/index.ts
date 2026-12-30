@@ -6,7 +6,8 @@ const same = async (a: string, b: string) => { const h = async (s: string) => ne
 serve(async (r, body) => {
   // The service credentials belong to one company, so only its workspace may use them.
   const ws = env('ECC_SYNC_WORKSPACE_ID'), cron = r.headers.get('x-ecc-cron'), db = admin()
-  if (cron) { if (!env('ECC_CRON_SECRET') || !await same(cron, env('ECC_CRON_SECRET'))) throw new Problem(401, 'scheduler', 'The scheduler secret does not match') } else await executive(r, body.workspace_id)
+  if (cron) { if (!env('ECC_CRON_SECRET') || !await same(cron, env('ECC_CRON_SECRET'))) throw new Problem(401, 'scheduler', 'The scheduler secret does not match') }
+  const by = cron ? null : (await executive(r, body.workspace_id)).id
   if (!ws) throw new Problem(503, 'not-configured', 'The server secret ECC_SYNC_WORKSPACE_ID is not set')
   if (!cron && body.workspace_id !== ws) throw new Problem(403, 'workspace', 'Connections are not set up for this workspace')
   let q = db.from('ecc_connections').select('*').eq('workspace_id', ws).eq('enabled', true); if (!cron) q = q.eq('provider', String(body.provider))
@@ -15,7 +16,7 @@ serve(async (r, body) => {
   if (!cron && !due.length) throw new Problem(409, 'off', 'Turn this connection on first')
   const results = await Promise.all(due.map(async c => {
     // Claim it, so two syncs of the same service never overlap. A claim older than ten minutes is abandoned.
-    const { data: mine } = await db.from('ecc_connections').update({ status: 'running', last_attempt_at: new Date().toISOString() }).eq('id', c.id).or(`status.neq.running,last_attempt_at.lt.${new Date(now - 6e5).toISOString()}`).select('id')
+    const { data: mine } = await db.from('ecc_connections').update({ status: 'running', last_attempt_at: new Date().toISOString(), requested_by: by }).eq('id', c.id).or(`status.neq.running,last_attempt_at.lt.${new Date(now - 6e5).toISOString()}`).select('id')
     if (!mine?.length) return { provider: c.provider, error: 'A sync is already running' }
     try {
       const items = [...new Map((await PROVIDERS[c.provider](c.config, env)).map(i => [i.external_id, i])).values()], at = new Date().toISOString()

@@ -27,5 +27,6 @@ export function demo(now = new Date()) {
     invoices: [{ _key: 'i1', number: 'S-101', customer: 'Sample Grove', account_id: '@c1', issued_on: d(-40), due_on: d(-10), amount: 2000 }, { _key: 'i2', number: 'S-102', customer: 'Sample Harbor', account_id: '@c2', issued_on: d(-15), due_on: d(15), amount: 900 }, { _key: 'i3', number: 'S-100', customer: 'Sample Grove', account_id: '@c1', issued_on: d(-70), due_on: d(-40), amount: 2000 }],
     payments: [{ invoice_id: '@i3', received_on: d(-38), amount: 2000, note: 'Sample payment' }], expenses: [{ title: 'Sample payroll', category: 'payroll', amount: 3000, expense_on: d(-25), status: 'paid' }, { title: 'Sample software', category: 'software', amount: 700, expense_on: d(-12), status: 'paid' }, { title: 'Sample payroll', category: 'payroll', amount: 3000, expense_on: d(6) }, { title: 'Sample payroll', category: 'payroll', amount: 3000, expense_on: d(36) }],
     cash_balances: [{ as_of: d(-1), balance: 9000, source: 'Sample bank statement' }], agent_payments: [{ agent_id: '@a1', amount: 100, paid_on: d(-20), note: 'Sample commission' }],
+    ideas: [{ title: 'Sample idea: a monthly partner call', body: 'Invite every sample partner to one shared call.', kind: 'idea' }], direction: [{ area: 'vision', section: 'mission', title: 'Mission', body: 'An invented mission for this demonstration.' }],
   } }
 }

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { createClient } from '@supabase/supabase-js'
 import { fileURLToPath } from 'node:url'
 
-const ORDER = ['people', 'contractors', 'products', 'decisions', 'product_pillars', 'glossary', 'requirements', 'agents', 'referral_partners', 'referral_projects', 'accounts', 'opportunities', 'milestones', 'tasks', 'task_dependencies', 'targets', 'metrics', 'capacity', 'scenarios', 'invoices', 'payments', 'expenses', 'cash_balances', 'agent_payments', 'documents']
+const ORDER = ['people', 'contractors', 'products', 'decisions', 'product_pillars', 'glossary', 'requirements', 'agents', 'referral_partners', 'referral_projects', 'accounts', 'opportunities', 'milestones', 'tasks', 'task_dependencies', 'targets', 'metrics', 'capacity', 'scenarios', 'invoices', 'payments', 'expenses', 'cash_balances', 'agent_payments', 'documents', 'direction', 'ideas']
 
 export async function bootstrap(db, file, execs, { app, link = true } = {}) {
   const extra = Object.keys(file.tables).filter(t => !ORDER.includes(t)); if (extra.length) throw new Error('Unknown record types: ' + extra.join(', '))

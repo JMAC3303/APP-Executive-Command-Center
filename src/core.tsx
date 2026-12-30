@@ -28,7 +28,7 @@ export function useSession() {
 }
 
 // Workspace context --------------------------------------------------------------------------------
-export interface Target { table: string; id: string; field?: string; label?: string }
+export interface Target { table: string; id: string; field?: string; label?: string; tab?: string }
 export interface Ask { title: string; text?: string; fields?: { k: string; label: string; long?: boolean; required?: boolean; value?: string }[]; ok?: string; danger?: boolean }
 interface Ctx {
   ws: Row; workspaces: Row[]; pickWs: (id: string) => void; me: Row; user: string; data: Data; finance: boolean; exec: boolean; canEdit: boolean
@@ -154,6 +154,7 @@ export function show(app: Pick<Ctx, 'nameOf' | 'person'>, table: string, k: stri
   if (f?.type === 'money') return money(+(v as number))
   if (f?.type === 'pct') return v + '%'
   if (f?.type === 'date') return day(String(v))
+  if (k === 'config') return Object.values(v as object).filter(Boolean).join(', ') || 'Empty'
   if (Array.isArray(v)) return v.map(x => typeof x === 'object' ? '…' : x).join(', ')
   if (typeof v === 'boolean') return v ? 'Yes' : 'No'
   if (/_by$|user_id/.test(k)) return app.person(String(v))

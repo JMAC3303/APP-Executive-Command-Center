@@ -93,6 +93,26 @@ export function plannedHours(a: Assumptions, c: Row | null) {
 }
 
 export interface Finding { id: string; group: 'Overdue' | 'Needs approval' | 'Blocked' | 'Money' | 'Targets' | 'Coming up' | 'Unassigned' | 'Conflicting information' | 'Connections'; tone: Tone; title: string; why: string; table: string; row?: string }
+/** Where a shared idea stands. Only an approved decision makes it official. */
+export function ideaStage(i: Row, decisions: Row[]): { key: 'idea' | 'clarify' | 'aside' | 'proposal' | 'official' | 'rejected'; label: string; tone: Tone } {
+  const d = i.decision_id ? decisions.find(x => x.id === i.decision_id) : null
+  if (d) return ['approved', 'implemented'].includes(d.status) ? { key: 'official', label: 'Official decision', tone: 'good' } : d.status === 'rejected' ? { key: 'rejected', label: 'Rejected', tone: 'bad' } : { key: 'proposal', label: d.status === 'awaiting_approval' ? 'Proposal, waiting for approval' : 'Proposal, under discussion', tone: 'warn' }
+  if (i.status === 'clarify') return { key: 'clarify', label: 'Needs clarification', tone: 'warn' }
+  return i.status === 'set_aside' ? { key: 'aside', label: 'Set aside', tone: 'none' } : { key: 'idea', label: 'Brainstorming', tone: 'none' }
+}
+export interface Clash { table: string; row: Row; title: string; why: string }
+/** Places where two records give different answers to the same business question. */
+export function planClashes(d: Data): Clash[] {
+  const out: Clash[] = [], official = T(d, 'plan_versions').find(p => p.status === 'official'), usd = (v: unknown) => '$' + Number(v).toLocaleString('en-US')
+  if (official) {
+    const s = T(d, 'scenarios').find(x => x.id === official.scenario_id), was = official.snapshot.assumptions as Record<string, unknown>
+    if (s) { const n = [...new Set([...Object.keys(was), ...Object.keys(s.assumptions)])].filter(k => JSON.stringify(was[k] ?? null) !== JSON.stringify(s.assumptions[k] ?? null)).length; if (n) out.push({ table: 'scenarios', row: s, title: `${s.name} scenario`, why: `${n} assumption${n === 1 ? '' : 's'} changed since it became the official plan` }) }
+    for (const t of official.snapshot.targets as Row[]) { const now = T(d, 'targets').find(x => x.metric === t.metric && x.year === t.year && x.quarter === t.quarter); if (now && +now.target !== +t.target) out.push({ table: 'targets', row: now, title: `${TARGET_LABELS[t.metric] ?? t.metric}, quarter ${t.quarter} ${t.year}`, why: `Target is ${+now.target} here and ${+t.target} in the official plan` }) }
+  }
+  const s = official ? { name: 'official plan', assumptions: official.snapshot.assumptions } : T(d, 'scenarios')[0] && { name: `${T(d, 'scenarios')[0].name} scenario`, assumptions: T(d, 'scenarios')[0].assumptions }
+  if (s) for (const p of T(d, 'products')) { const price = p.approved_price ?? p.proposed_price, m = p.model_key ? s.assumptions[p.model_key + '.price'] : null; if (price != null && m != null && +price !== +m) out.push({ table: 'products', row: p, title: `${p.name} price`, why: `${usd(price)} on the product and ${usd(m)} in the ${s.name}` }) }
+  return out
+}
 const OPEN_DECISION = ['proposed', 'under_discussion', 'changes_requested', 'awaiting_approval']
 
 /** Every finding names the record it came from. Nothing here is a guess. */
@@ -143,6 +163,10 @@ export function findings(d: Data, on: string, finance: boolean): Finding[] {
     if (c.status === 'error') add('Connections', 'bad', 'connections', c, c.provider, c.last_error ?? 'The last sync failed')
     else if (age > c.interval_minutes * 2) add('Connections', 'warn', 'connections', c, c.provider, c.last_success_at ? `Last synced ${c.last_success_at.slice(0, 16).replace('T', ' ')} UTC` : 'Never synced')
   }
+  for (const i of T(d, 'ideas')) {
+    const s = ideaStage(i, T(d, 'decisions')).key
+    if (i.kind === 'conflict' && ['idea', 'clarify', 'proposal'].includes(s)) add('Conflicting information', 'warn', 'ideas', i, i.title, 'Flagged by leadership')
+  }
   const { year, quarter } = quarterOf(on)
   for (const t of T(d, 'targets').filter(t => t.year === year && t.quarter === quarter)) {
     if (!finance && ['agents', 'referral_partners', 'referral_projects'].includes(t.metric)) continue
@@ -161,6 +185,7 @@ export function findings(d: Data, on: string, finance: boolean): Finding[] {
       if (m.founder.status === 'missing' || m.founder.status === 'unconfirmed') add('Money', 'warn', 'scenarios', s, 'Founder pay is not confirmed', 'Profit is shown before founder pay until it is')
       if (m.cash == null) add('Money', 'warn', 'scenarios', s, 'Opening cash is missing from the plan', 'Runway cannot be worked out')
     }
+    for (const x of planClashes(d)) add('Conflicting information', 'warn', x.table, x.row, x.title, x.why)
     const c = capacityLoad(d)
     for (const l of c.levels) {
       if (l.max != null && l.count > l.max) add('Money', 'bad', 'capacity', c.settings as Row, `Too many ${l.cat} accounts`, `${l.count} active, limit ${l.max}`)

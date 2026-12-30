@@ -5,11 +5,12 @@ import { Center, configured, db, go, Provider, show, typeName, useApp, usePrefs,
 import { Dashboard } from './dashboard.tsx'
 import { Finance } from './scenario.tsx'
 import { Activity, Assistant, Capacity, Connections, Decisions, Everything, Money, Plan, Products, Reviews, Sales, Settings, Tasks } from './pages.tsx'
+import { Knowledge } from './knowledge.tsx'
 import { Empty, SidePanel } from './records.tsx'
 import { ENTITIES } from './entities.ts'
 import './styles.css'
 
-const PAGES: [string, string, () => ReactNode, 'finance' | 'exec' | ''][] = [['dashboard', 'Dashboard', Dashboard, ''], ['reviews', 'Agenda and reviews', Reviews, ''], ['assistant', 'Assistant', Assistant, ''], ['decisions', 'Decisions', Decisions, ''], ['tasks', 'Tasks', Tasks, ''], ['calendar', 'Calendar', Everything, ''], ['finance', 'Finance', Finance, 'finance'], ['money', 'Financial records', Money, 'finance'], ['plan', 'Official plan', Plan, 'finance'], ['sales', 'Sales and growth', Sales, ''], ['products', 'Products', Products, ''], ['capacity', 'Capacity', Capacity, 'finance'], ['activity', 'Activity', Activity, ''], ['connections', 'Connections', Connections, 'exec'], ['settings', 'Settings', Settings, '']]
+const PAGES: [string, string, () => ReactNode, 'finance' | 'exec' | ''][] = [['dashboard', 'Dashboard', Dashboard, ''], ['knowledge', 'Knowledge base', Knowledge, 'exec'], ['reviews', 'Agenda and reviews', Reviews, ''], ['assistant', 'Assistant', Assistant, ''], ['decisions', 'Decisions', Decisions, ''], ['tasks', 'Tasks', Tasks, ''], ['calendar', 'Calendar', Everything, ''], ['finance', 'Finance', Finance, 'finance'], ['money', 'Financial records', Money, 'finance'], ['plan', 'Official plan', Plan, 'finance'], ['sales', 'Sales and growth', Sales, ''], ['products', 'Products', Products, ''], ['capacity', 'Capacity', Capacity, 'finance'], ['activity', 'Activity', Activity, ''], ['connections', 'Connections', Connections, 'exec'], ['settings', 'Settings', Settings, '']]
 
 function Login() {
   const [email, setEmail] = useState(''), [pw, setPw] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false), [forgot, setForgot] = useState(false)

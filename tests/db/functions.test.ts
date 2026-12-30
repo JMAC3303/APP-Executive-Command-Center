@@ -34,6 +34,7 @@ describe('sync', () => {
     const i = (await ann.from('ecc_sync_items').select().eq('external_id', 'cu1').single()).data!; await ann.from('ecc_sync_items').update({ linked_type: 'tasks', linked_id: task }).eq('id', i.id)
     await call(ann, 'ecc-sync', { workspace_id: ws, provider: 'clickup' })
     const rows = (await ann.from('ecc_sync_items').select().eq('workspace_id', ws)).data!; expect(rows).toHaveLength(4); expect(rows.find(r => r.external_id === 'cu1')!.linked_id).toBe(task)
+    const log = (await ann.from('ecc_audit').select().eq('entity_id', (await conn('clickup')).id).eq('action', 'imported')).data!; expect(log.map(a => [a.actor, a.new_value])).toEqual([[ids[0], { provider: 'clickup', new: 1, changed: 0, titles: ['From ClickUp'] }]])
     expect(rows.find(r => r.provider === 'gohighlevel')).toMatchObject({ status: 'Proposal', amount: 900 }); expect(rows.find(r => r.provider === 'slack')!.person).toBe('Sam P')
     expect((await ann.from('ecc_tasks').select().eq('id', task).single()).data).toMatchObject({ due_date: '2030-06-01', version: 1 }); expect((await conn('clickup')).last_success_at).toBeTruthy()
   })
