@@ -54,7 +54,9 @@ supabase functions deploy ecc-sync ecc-assistant ecc-invite --no-verify-jwt
 
 ## 4. The app
 
-On Vercel, import the repository, keep the settings it reads from `vercel.json`, and add these two values under Environment Variables before the first deploy. Neither is secret. They are built into the app, so redeploy after changing one. Any other static host works too: build, then publish `dist`.
+[![Deploy to DigitalOcean](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/JMAC3303/APP-Executive-Command-Center/tree/main)
+
+The button reads `.do/deploy.template.yaml` and creates a static site. Fill in the two values below before creating it. Neither is secret. They are built into the app, so redeploy after changing one. To deploy on every push, connect the repository through GitHub in the app's source settings. Any other static host works too: build, then publish `dist`.
 
 | Name | Value |
 |---|---|

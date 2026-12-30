@@ -1,0 +1,19 @@
+spec:
+  name: executive-command-center
+  static_sites:
+  - name: web
+    environment_slug: node-js
+    git:
+      branch: main
+      repo_clone_url: https://github.com/JMAC3303/APP-Executive-Command-Center.git
+    build_command: npm run build
+    output_dir: dist
+    index_document: index.html
+    envs:
+    # Both are public values. Never put the secret key here.
+    - key: VITE_SUPABASE_URL
+      scope: BUILD_TIME
+      value: ""
+    - key: VITE_SUPABASE_PUBLISHABLE_KEY
+      scope: BUILD_TIME
+      value: ""

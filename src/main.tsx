@@ -49,6 +49,8 @@ const qc = new QueryClient()
 function App() {
   const { session, recovery, doneRecovery } = useSession()
   useEffect(() => { if (session === null) qc.clear() }, [session])
+  // The host may not let us send a header against embedding, so refuse to run inside another site's page.
+  if (window.top !== window.self) return <Center><p>Open this app in its own tab.</p></Center>
   if (!configured) return <Center><h1>Not set up yet</h1><p>Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY, then build again. See docs/DEPLOY.md.</p></Center>
   if (session === undefined) return <Center><p role="status">Loading…</p></Center>
   if (!session) return <Login />
