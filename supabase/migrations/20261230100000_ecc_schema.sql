@@ -251,7 +251,10 @@ create table if not exists public.ecc_capacity (
   id uuid primary key default gen_random_uuid(),
   hours_strategic numeric check (hours_strategic >= 0), hours_managed numeric check (hours_managed >= 0),
   hours_church_onboarding numeric check (hours_church_onboarding >= 0), hours_church_support numeric check (hours_church_support >= 0),
-  team_hours numeric check (team_hours >= 0), hourly_cost numeric check (hourly_cost >= 0), notes text
+  team_hours numeric check (team_hours >= 0), hourly_cost numeric check (hourly_cost >= 0), notes text,
+  -- Limits and price floors. An empty limit means no fixed cap.
+  max_strategic int check (max_strategic >= 0), max_managed int check (max_managed >= 0), max_saas int check (max_saas >= 0),
+  floor_strategic numeric check (floor_strategic >= 0), floor_managed numeric check (floor_managed >= 0)
 );
 
 create table if not exists public.ecc_reviews (
